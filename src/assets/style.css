@@ -19,7 +19,6 @@
   --underline: light-dark(rgb(187, 187, 187), rgba(255, 255, 255, .3)); /* link underlines */
   --rule:      light-dark(rgba(0, 0, 0, .08), rgba(255, 255, 255, .1));
 
-  /* spacing measured from elizabethqiu.com */
   --inset: 3rem;                                          /* page edge padding */
   --line: calc(.875rem * 1.9);                            /* one line of text (26.6px) */
   --bar-clear: calc(var(--inset) + var(--line) + 2rem);   /* top of nav/content (106.6px) */

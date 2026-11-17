@@ -20,7 +20,7 @@ export default {
   links: [
     { label: "linkedin", href: "https://www.linkedin.com/in/bsaenz2" },
     { label: "github", href: "https://github.com/benj1sa" },
-    { label: "zotero", href: "https://www.zotero.org/YOUR-HANDLE/library" },
+    // { label: "zotero", href: "https://www.zotero.org/YOUR-HANDLE/library" },
   ],
 
   // Split so the address isn't sitting in the HTML for scrapers.

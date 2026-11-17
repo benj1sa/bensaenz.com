@@ -1,0 +1,311 @@
+---
+layout: project.njk
+title: CSS Atlas
+summary: The web app my program uses every week to track attendance, forms, and mentoring for about 180 scholars. I lead its development.
+years: "2025–"
+category: Next.js · Express · TypeScript · Postgres (Supabase) · Docker · Railway · GitHub Actions
+repo: https://github.com/College-Success-Scholars/css-atlas-v2
+permalink: /work/css-atlas/
+extraCss: /atlas.css
+
+# Flip to true only after the anon-read policies are fixed in prod and
+# `supabase test db` passes. Then fill in the run below.
+rlsFixed: false
+rlsLastRun: ""          # e.g. "November 18, 2026"
+rlsPassed: ""           # e.g. "21 of 21"
+---
+<section class="context" aria-labelledby="context-h">
+<h2 id="context-h">about this project</h2>
+
+{# what is this artifact? What is the context in which you created it? #}
+<p>
+    CSS Atlas is the web app that runs the day-to-day of the University of Maryland's College
+    Success Scholars (CSS) program. Every week, team leaders need to know which of their scholars
+    came to front desk and study session hours, who turned in their forms, and who needs a
+    check-in before the weekly meeting. Before Atlas, that information was spread across Google Forms
+    and spreadsheets. I've been in CSS for four years, as a scholar, a team
+    leader, on the exec board, and now as Program Coordinator, and I lead development of Atlas with
+    a small team of student developers. It's a Next.js frontend and an Express API on Railway,
+    backed by Postgres on Supabase, plus two scheduled jobs that message team leaders on Slack.
+    The app sits behind a UMD login and holds student records, so this page stands in for a demo:
+    how the system fits together, the decisions behind it, the tests that check who can see
+    what, and write-ups of bugs we shipped. No scholar data appears on this page.
+</p>
+
+{# analyze what this artifact reveals about what you know or know how to do. #}
+<p>
+    The constraint behind almost every decision is that Atlas is built and kept running by
+    undergraduates who rotate out every year or two, me included. So I care less about clever
+    and more about whether the next student can read the code, change it, and tell when they've
+    broken something. That's why the business logic is in TypeScript instead of database
+    triggers, why attendance is computed when it's read instead of kept in sync, and why the
+    decisions below are written down with what would make us change them. A lot of Atlas is
+    written with AI coding agents, by me and by the team. That makes my job less about typing
+    and more about scoping the work, reviewing it, and checking it against the real database
+    instead of trusting what the code or the agent says it does.
+</p>
+
+<p>
+    The parts I'd point you to are the tests and the bug write-ups. Each write-up starts from
+    a symptom in production and ends with the check that would have caught it. Two of them
+    are the same bug: a scheduled job that started, did nothing, and exited without an error.
+    We fixed it in one job in September and didn't notice the second job had it until
+    November. The fix worked. What I missed was asking where else it applied.
+    {%- if rlsFixed %}
+    Writing the access-control tests for this page also turned up a real problem: part of the
+    scholar roster was readable by anyone with the site's public key. That write-up is first below.
+    {%- endif %}
+</p>
+</section>
+
+<nav class="toc" aria-label="On this page">
+<a href="#arch-h">architecture</a> · <a href="#adr-h">decisions</a> · {% if rlsFixed %}<a href="#rls-h">access-control tests</a> · {% endif %}<a href="#pm-h">postmortems</a> · <a href="#ci-h">CI</a>
+</nav>
+
+<section class="section" aria-labelledby="arch-h">
+<h2 id="arch-h">how it fits together</h2>
+
+<figure class="diagram">
+<svg viewBox="0 0 760 350" role="img" aria-labelledby="arch-title arch-desc" xmlns="http://www.w3.org/2000/svg">
+  <title id="arch-title">CSS Atlas architecture</title>
+  <desc id="arch-desc">Team leaders use a Next.js frontend, which signs them in with Supabase Auth and calls an Express API with their token. The API queries Postgres as that user, so row-level security filters every query. Scholars sign in at the front desk through Google Forms, which write to Postgres. Two scheduled jobs read Postgres with a service key and send Slack messages to team leaders.</desc>
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+
+  <!-- groups -->
+  <rect class="grp" x="230" y="10" width="250" height="335" rx="8"/>
+  <text class="grp-label" x="242" y="29">Railway</text>
+  <rect class="grp" x="540" y="10" width="210" height="225" rx="8"/>
+  <text class="grp-label" x="552" y="29">Supabase</text>
+
+  <!-- people and inputs -->
+  <rect class="box" x="10" y="40" width="160" height="44" rx="6"/>
+  <text class="t" x="90" y="59">Team leaders, staff</text>
+  <text class="s" x="90" y="75">browser</text>
+
+  <rect class="box" x="10" y="140" width="160" height="44" rx="6"/>
+  <text class="t" x="90" y="159">Scholars</text>
+  <text class="s" x="90" y="175">sign in at the front desk</text>
+
+  <rect class="box" x="10" y="226" width="160" height="48" rx="6"/>
+  <text class="t" x="90" y="246">Google Forms</text>
+  <text class="s" x="90" y="263">+ Apps Script</text>
+
+  <!-- Railway services -->
+  <rect class="box" x="250" y="40" width="210" height="44" rx="6"/>
+  <text class="t" x="355" y="67">Next.js frontend</text>
+
+  <rect class="box" x="250" y="150" width="210" height="44" rx="6"/>
+  <text class="t" x="355" y="169">Express API</text>
+  <text class="s" x="355" y="185">checks role, binds the user's token</text>
+
+  <rect class="box" x="250" y="270" width="210" height="60" rx="6"/>
+  <text class="s2" x="355" y="294">cron: sign-in check, every 5 min</text>
+  <text class="s2" x="355" y="314">cron: reconciliation, daily</text>
+
+  <!-- Supabase -->
+  <rect class="box" x="560" y="40" width="170" height="44" rx="6"/>
+  <text class="t" x="645" y="67">Auth</text>
+
+  <rect class="box strong" x="560" y="140" width="170" height="80" rx="6"/>
+  <text class="t" x="645" y="168">Postgres</text>
+  <text class="s" x="645" y="186">row-level security</text>
+  <text class="s" x="645" y="202">on every table</text>
+
+  <!-- Slack -->
+  <rect class="box" x="560" y="296" width="170" height="40" rx="6"/>
+  <text class="s2" x="645" y="321">Slack DMs to team leaders</text>
+
+  <!-- arrows -->
+  <g class="arrows">
+    <path d="M170,62 H248"/>
+    <path d="M460,62 H558"/>
+    <path d="M355,84 V148"/>
+    <path d="M460,172 H558"/>
+    <path d="M90,184 V224"/>
+    <path d="M170,250 H600 V222"/>
+    <path d="M460,286 H700 V222"/>
+    <path d="M460,318 H558"/>
+  </g>
+  <text class="lbl" x="509" y="55">sign in</text>
+  <text class="lbl" x="363" y="121" text-anchor="start">user's token</text>
+  <text class="lbl" x="509" y="165">as the user</text>
+  <text class="lbl" x="250" y="243" text-anchor="start">sign-ins and forms</text>
+  <text class="lbl" x="620" y="279">service key</text>
+</svg>
+<figcaption>
+<p>In words:</p>
+<ol>
+<li>Team leaders and staff sign in on the Next.js frontend through Supabase Auth.</li>
+<li>The frontend calls the Express API with the user's token. The API checks their role, then makes every database query <em>as that user</em>, so Postgres row-level security decides which rows come back.</li>
+<li>Scholars sign in and out at the front desk through Google Forms, which write those logs to Postgres. A public kiosk page logs foot traffic without a login.</li>
+<li>Two scheduled jobs have no user, so they use a service key. They compare sign-ins against assigned shifts and message the scholar's team leader on Slack.</li>
+<li>All four services live in one repo, each with its own Dockerfile. CI runs on every pull request and push.</li>
+</ol>
+</figcaption>
+</figure>
+</section>
+
+<section class="section" aria-labelledby="adr-h">
+<h2 id="adr-h">decisions, and what would change them</h2>
+<p>These are short architecture decision records. Each one says what we picked, what we didn't, why, and what would make us switch.</p>
+
+<details class="record">
+<summary><span class="entry-title">1. Every database query runs as the logged-in user</span> <span class="entry-meta">access control</span></summary>
+<dl>
+<dt>Context</dt><dd>Atlas holds attendance, grades, and mentoring notes. The Express API checks roles on each route, but one forgotten check on one route would expose data.</dd>
+<dt>Decision</dt><dd>The API verifies the user's token and keeps it for the length of the request (Node's <code>AsyncLocalStorage</code>). Every Supabase client it creates uses that token, so Postgres row-level security (RLS) filters every query as that user. Only the two scheduled jobs, which have no user, get the service key.</dd>
+<dt>Instead of</dt><dd>Using the service key in the API and doing all checks in Express. That's simpler, but it's one layer, and a missed check is a leak.</dd>
+<dt>Cost</dt><dd>Two places to update when a role changes. Our "act as another user" testing tool can't simulate RLS, because the token stays the developer's. We wrote that down in the auth runbook after it confused people.</dd>
+<dt>Revisit if</dt><dd>The policies get complex enough that people stop understanding them. Then the logic should move into a few well-tested SQL functions.</dd>
+</dl>
+</details>
+
+<details class="record">
+<summary><span class="entry-title">2. Business logic lives in TypeScript, not SQL</span> <span class="entry-meta">maintainability</span></summary>
+<dl>
+<dt>Context</dt><dd>When we added assigned shifts, we needed rules like "minutes inside the shift, with a 15-minute grace window." I looked at database triggers, views, pre-computed tables, and a nightly job.</dd>
+<dt>Decision</dt><dd>The database stores facts and enforces invariants: foreign keys, plus an exclusion constraint so a scholar can't be assigned two overlapping shifts. The rules themselves are plain TypeScript functions in the API, with unit tests.</dd>
+<dt>Why</dt><dd>The next student will know TypeScript better than PL/pgSQL, and the grace-window rules were still changing. A rule in a trigger is hard to find, hard to test, and easy to break without noticing.</dd>
+<dt>Cost</dt><dd>Slower than doing it in SQL. At one program's size, that doesn't matter.</dd>
+<dt>Revisit if</dt><dd>A page gets slow enough that people notice, or Atlas serves more than one program.</dd>
+</dl>
+</details>
+
+<details class="record">
+<summary><span class="entry-title">3. Compute attendance when it's read, not keep it in sync</span> <span class="entry-meta">data model</span></summary>
+<dl>
+<dt>Context</dt><dd>We used to store weekly attendance totals in their own tables, filled in by a sync. Whenever the sync didn't run, the totals drifted away from the actual sign-ins, and the weekly memo showed the wrong numbers.</dd>
+<dt>Decision</dt><dd>Compute weekly minutes from the raw sign-in logs every time they're read. The old total tables are frozen and renamed <code>*_legacy</code>. Excuses get their own table with one row per scholar, week, and session type.</dd>
+<dt>Why</dt><dd>The weekly memo and the attendance page now share one calculation, so they can't disagree. A week of sign-ins is small enough to compute on every load.</dd>
+<dt>Revisit if</dt><dd>Reads get slow. Then we'd add a cached table that's rebuilt from the logs, never edited by hand.</dd>
+</dl>
+</details>
+
+<details class="record">
+<summary><span class="entry-title">4. Alerts run as separate scheduled jobs, with a log that prevents duplicates</span> <span class="entry-meta">notifications</span></summary>
+<dl>
+<dt>Context</dt><dd>Team leaders wanted to hear when a scholar missed an assigned shift. Attendance is computed when a page loads, so nothing happens at the moment someone doesn't show up.</dd>
+<dt>Decision</dt><dd>Two Railway cron services: a sign-in check every 5 minutes and a reconciliation job once a day. Every message is recorded in <code>notification_log</code> under a unique key built from the shift and the date, so a retry or an overlapping run can't message someone twice. Messages are written as prompts ("hasn't shown up yet, check in with them"), not accusations, because a late scholar isn't necessarily absent.</dd>
+<dt>Instead of</dt><dd>A timer inside the API server, which restarts with every deploy and would run once per server copy. Or a database trigger, which can't fire for someone who never signs in, because no row ever gets written.</dd>
+<dt>Cost</dt><dd>Two more services to deploy and watch. A job that does nothing looks the same as a job with nothing to do. That cost us eight weeks once (postmortem below).</dd>
+<dt>Revisit if</dt><dd>We need more than a few kinds of alerts. Then a small queue would beat more cron jobs.</dd>
+</dl>
+</details>
+
+<details class="record">
+<summary><span class="entry-title">5. One plain CI file, and fake keys in CI</span> <span class="entry-meta">CI/CD</span></summary>
+<dl>
+<dt>Context</dt><dd>Our GitHub Actions workflow had broken YAML, duplicated environment variables, and a separate job that built our shared library and then threw the result away. Next.js also needs Supabase variables just to build.</dd>
+<dt>Decision</dt><dd>One workflow file with the constants defined once at the top, dependency caching from the lockfile, and the shared library built inside each job that needs it. CI builds with placeholder keys. The real keys live only in Railway.</dd>
+<dt>Instead of</dt><dd>Reusable composite actions plus uploading and downloading the build between jobs. An AI assistant proposed that, and I turned it down. It works well in big monorepos, but for our team it meant more files and more indirection for builds that are already fast.</dd>
+<dt>Revisit if</dt><dd>CI takes more than about 10 minutes, we hit GitHub's free minutes, or the repo grows past 5 or 6 packages. Placeholder keys stop working once we add end-to-end tests that need a real staging database.</dd>
+</dl>
+</details>
+
+<details class="record">
+<summary><span class="entry-title">6. Ship fixes to production by cherry-picking</span> <span class="entry-meta">release</span></summary>
+<dl>
+<dt>Context</dt><dd>The CI and cron fixes were merged into <code>develop</code>, which also had other work that wasn't ready for production.</dd>
+<dt>Decision</dt><dd>Cut a fresh branch from <code>main</code> and cherry-pick only the fix commits onto it. Production merges need two approvals from senior developers plus the code owner.</dd>
+<dt>Instead of</dt><dd>Merging <code>develop</code> into <code>main</code>, or opening a PR from the fix branch. Both would have carried unreviewed commits into production.</dd>
+<dt>Revisit if</dt><dd>We move to feature flags or trunk-based development, so <code>develop</code> is always releasable.</dd>
+</dl>
+</details>
+</section>
+
+{% if rlsFixed %}
+<section class="section" aria-labelledby="rls-h">
+<h2 id="rls-h">access-control tests</h2>
+<p>
+    RLS is the layer that's supposed to hold even when the app code is wrong, so it needs its own tests.
+    The suite runs in Postgres with <a href="https://pgtap.org/">pgTAP</a>. It inserts fake people,
+    acts as each one, and counts what they can see and change. Everything runs in one transaction
+    that's rolled back at the end. Last run: {{ rlsLastRun }}, {{ rlsPassed }} passing.
+    <a href="{{ repo }}/blob/main/supabase/tests/rls_personas.test.sql">Read the tests</a>.
+</p>
+
+<table class="checks">
+<thead><tr><th scope="col">Acting as</th><th scope="col">Check</th><th scope="col">Why it matters</th></tr></thead>
+<tbody>
+<tr><td>every table</td><td>RLS is turned on</td><td>A new table without RLS is open to anyone with the public key.</td></tr>
+<tr><td>every table</td><td>No unconditional read policy open to anonymous users, except the semester calendar</td><td>Covers tables nobody has written a persona test for yet.</td></tr>
+<tr><td>no login</td><td>Can't read the roster, sign-in logs, forms, or profiles. Can still log a visit at the public kiosk.</td><td>The public key ships in every browser, so "anonymous" means anyone on the internet.</td></tr>
+<tr><td>scholar</td><td>Sees their own forms and profile, not anyone else's. Can edit their own phone number. Can't make themselves a developer or assign themselves a mentee.</td><td>Scholars will get accounts next. Self-promotion is the classic way role checks fail.</td></tr>
+<tr><td>team leader</td><td>Sees every scholar's forms. Can add an enrolled scholar as their own mentee, but not as someone else's. Can't read the notification log.</td><td>Team leaders need wide reads, but only narrow writes.</td></tr>
+</tbody>
+</table>
+</section>
+{% endif %}
+
+<section class="section" aria-labelledby="pm-h">
+<h2 id="pm-h">postmortems</h2>
+<p>Blameless write-ups of things that went wrong in production. Each one ends with the check that would have caught it, and whether we have that check now.</p>
+
+{% if rlsFixed %}
+<details class="record" open>
+<summary><span class="entry-title">Part of the roster was readable without logging in</span> <span class="entry-meta">security · found November 17, 2026</span></summary>
+<dl>
+<dt>Symptom</dt><dd>None. Nobody reported it. I found it while writing the access-control tests for this page.</dd>
+<dt>What was wrong</dt><dd>Seven tables, including the scholar roster and the front desk sign-in logs, had a read policy left over from before the app had real logins: "allow everyone." In Postgres, "everyone" includes the anonymous role, and Supabase's public key, which every visitor's browser has, acts as that role. So anyone who copied the key could read those tables through Supabase's API without logging in.</dd>
+<dt>How I confirmed it</dt><dd>I read the policy and permission settings. I didn't touch any real rows. Then I wrote a test that inserts fake scholars and tries to read them as an anonymous user, and ran it on staging. It could read them.</dd>
+<dt>Fix</dt><dd>[fill in: what you changed and when it reached production]</dd>
+<dt>Why it lasted</dt><dd>In September we fixed the same kind of policy on three form tables, one table at a time. Nobody checked the rest. Our CI never talked to a real database, so nothing tested access control at all.</dd>
+<dt>What catches it now</dt><dd>The catalog test fails if any table with student data has a read policy open to anonymous users, including tables added later. [fill in: once it runs in CI, say so here.]</dd>
+</dl>
+</details>
+{% endif %}
+
+<details class="record">
+<summary><span class="entry-title">A scheduled job that never ran, twice</span> <span class="entry-meta">cron · Sept 18 – Nov 13, 2026</span></summary>
+<dl>
+<dt>Symptom</dt><dd>Five days after launch, <code>notification_log</code> still had zero rows. The sign-in job was "succeeding" every five minutes and sending nothing.</dd>
+<dt>Root cause</dt><dd>Both jobs only call their main function if the running file's name ends in <code>.js</code>. That guard was left over from when the code was compiled first. In the containers, Bun runs the <code>.ts</code> source directly, so the guard was false. The process started, skipped the work, and exited cleanly with no logs.</dd>
+<dt>First fix</dt><dd>September 23: I changed the sign-in job's guard to accept both extensions.</dd>
+<dt>What I missed</dt><dd>The daily reconciliation job had the exact same guard. I didn't look. Its npm script also ran the compiled <code>.js</code> file with Node, where the guard is true, so running it locally worked fine and hid the problem. I found it on November 13 while auditing our Railway setup and reading each Dockerfile next to the code it runs. For about eight weeks, team leaders never got the daily "forgot to sign out" alerts. Nothing wrong was sent. The alerts were just missing.</dd>
+<dt>Fix</dt><dd>Same one-line fix, plus one way to run each job: the npm scripts now run exactly what the Dockerfiles run. CI now builds both job images too, which it didn't before.</dd>
+<dt>What would have caught it</dt><dd>A heartbeat: each job pings a monitor when it finishes, and we get an email when a ping doesn't arrive. Building the image only proves it builds. We don't have the heartbeat yet. It's next.</dd>
+</dl>
+</details>
+
+<details class="record">
+<summary><span class="entry-title">About 1 in 5 missed-shift alerts was wrong</span> <span class="entry-meta">notifications · Sept 24 – Oct 14, 2026</span></summary>
+<dl>
+<dt>Symptom</dt><dd>Some "hasn't shown up" alerts were about scholars who had signed in early and were still at the front desk.</dd>
+<dt>How I measured it</dt><dd>I pulled all 1,265 alerts from the first three weeks and matched each one against the actual sign-in logs, after first removing our own test data. 19% were false alarms: the scholar had signed in early and was still there. About another quarter were real problems with the wrong label, like a scholar who came outside their scheduled hours or went to the other kind of session.</dd>
+<dt>Root cause</dt><dd>The detector looked for a sign-in inside a window around the shift's start time. An early sign-in fell outside the window, so it counted as a miss. It never asked whether the scholar was actually present during the shift.</dd>
+<dt>Fix</dt><dd>I rewrote the rules with program staff. Presence is now checked by overlap with the shift, with the same 15-minute grace for arriving late or leaving early. Arriving early is never penalized. "Outside hours" and "wrong session" are their own alert types, each with its own color, and there's one end-of-day digest instead of mid-shift pings. The spec is done and implementation is in progress.</dd>
+<dt>What would have caught it</dt><dd>We tested every message type with seeded fake scholars, but never ran the detector against a week of real sign-ins before it messaged anyone. The new spec adds a shadow mode that runs new rules against past sign-ins before they message anyone. It isn't built yet.</dd>
+</dl>
+</details>
+
+<details class="record">
+<summary><span class="entry-title">Every PR blocked by a check that would never report</span> <span class="entry-meta">CI · November 2026</span></summary>
+<dl>
+<dt>Symptom</dt><dd>Every pull request showed <code>ci — Expected — Waiting for status to be reported (Required)</code>, forever. No workflow called <code>ci</code> was running.</dd>
+<dt>Ruled out</dt><dd>Broken workflow YAML: the renamed jobs (<code>Backend Test &amp; Build</code>, <code>Frontend Test &amp; Build</code>) ran and reported normally. Old branch protection rules: the repo didn't have any.</dd>
+<dt>Root cause</dt><dd>GitHub's newer repository Rulesets for <code>main</code> and <code>develop</code> required a status check named <code>ci</code>. When I renamed the jobs to something readable, nothing would ever report under the old name again, so GitHub waited indefinitely. I confirmed it by exporting both rulesets as JSON.</dd>
+<dt>Fix</dt><dd>Removed the stale <code>ci</code> requirement from both rulesets.</dd>
+<dt>What would have caught it</dt><dd>A rule in our PR checklist: if you rename a workflow or job, update the required checks in the same PR. Renaming a check is a settings change, not just a code change.</dd>
+</dl>
+</details>
+</section>
+
+<section class="section" aria-labelledby="ci-h">
+<h2 id="ci-h">what runs on every change</h2>
+<p>On every pull request and every push to <code>develop</code> or <code>main</code>:</p>
+<ul>
+<li><span class="entry-title">Backend:</span> unit and integration tests, then a TypeScript build.</li>
+<li><span class="entry-title">Frontend:</span> tests, a script that fails on hard-coded colors that break dark mode, lint, and a production Next.js build.</li>
+<li><span class="entry-title">Containers:</span> builds all four images, starts the app with Docker Compose, and runs a smoke test: the health check responds, protected routes return 401 without a login, and CORS behaves.</li>
+</ul>
+<p>The CI cleanup took the pipeline from five jobs to four and cut the shared-library build from three times per run to two. What CI still doesn't do: talk to a real database. Nothing in CI tests access control yet, so the next CI change is running the RLS tests against a throwaway Supabase instance on every PR.</p>
+</section>
+
+<section class="section" aria-labelledby="links-h">
+<h2 id="links-h">more</h2>
+<p><a href="{{ repo }}">Code on GitHub</a> · <a href="https://college-success-scholars.github.io/css-atlas-v2/">Developer handbook</a> · <a href="https://cssatlas.org">cssatlas.org</a> <span class="entry-meta">(UMD login required)</span></p>
+</section>

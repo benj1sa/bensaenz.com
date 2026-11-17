@@ -5,12 +5,28 @@ layout: base.njk
 <div class="about-body">
   {% homePhoto site.photoAlt %}
   <div class="about-bio">
-    <p>Hey, I'm Ben! I'm currently studying computer engineering at UMD.</p>
-    <p>These days I'm building software that helps underrepresented students build fulfilling lives and careers. I'm also doing a deep dive on AI safety, ML systems, and networking, partly by turning a Raspberry Pi and an old gaming PC into a home lab.</p>
-    <p>I know technology can improve people's lives. I want to keep spending my time on fulfilling and high-impact problems.</p>
-    <p>Outside of work I meditate, run, and snowboard. I think a lot about perception, ego, and how technology changes the way we see the world.</p>
+    <p>
+      Hey, I'm Ben!
+    </p>
+    <p>
+      I study computer engineering at UMD. I'm currently working on
+      building <a href="/work/css-atlas/">Atlas</a>, a platform aimed at supporting the professional and
+      academic success of undergraduates.
+    </p>
+    <p>
+      My project and research interests broadly revolve around discovering what 
+      role technology should play in how we think, experience, and perceive 
+      the world.
+    </p>
+    <p>
+      I'm currently focused on autonomous verification and guardrails.
+    </p>
+    <p>
+      I meditate, run, and snowboard. I’m also currently turning a 
+      Raspberry Pi and an old PC into a home lab.
+    </p>
     <p>I write <a href="{{ site.substack }}">here</a>.</p>
-    <p><a href="/about/more/">More about me</a>.</p>
+    {# <p><a href="/about/more/">More about me</a>.</p> #}
     {%- if assets.signature %}
     <div class="signature" role="img" aria-label="{{ site.name }}'s signature" style="--sig-ratio: {{ assets.signatureRatio }}"></div>
     {%- endif %}

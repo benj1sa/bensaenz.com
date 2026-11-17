@@ -1,0 +1,300 @@
+---
+layout: project.njk
+title: SleepSense
+summary: Can the pulse signal a smartwatch already records tell someone they should get tested for sleep apnea?
+years: "2026"
+category: ML capstone (ENEE408N) · with Noah Cauchi and Jonathan Moses · advised by Dr. Min Wu
+paper: ""
+repo: ""
+permalink: /work/sleepsense/
+extraCss: /atlas.css
+
+# Flip to true only after every number below is checked against the final
+# notebook (held-out test patients, not CV folds). Until then the results
+# section stays hidden.
+resultsConfirmed: false
+testPatients: ""        # e.g. 20
+testWindows: ""         # e.g. 41,312
+testApneaShare: ""      # share of test windows labeled apnea, e.g. 0.19
+# One row per model, held-out test patients, apnea class. Fill all four.
+models:
+  - { name: "Random Forest", precision: "", recall: "", f1: "", mcc: "" }
+  - { name: "SVM",           precision: "", recall: "", f1: "", mcc: "" }
+  - { name: "KNN",           precision: "", recall: "", f1: "", mcc: "" }
+  - { name: "Bi-LSTM",       precision: "", recall: "", f1: "", mcc: "" }
+  - { name: "CNN",           precision: "", recall: "", f1: "", mcc: "" }
+  - { name: "RNN",           precision: "", recall: "", f1: "", mcc: "" }
+# AHI agreement on the test patients, for the model the app uses.
+ahiConfirmed: false
+ahiModel: ""            # e.g. "Random Forest"
+ahiMae: ""              # events/hour
+ahiTierMatch: ""        # e.g. "11 of 20"
+ahiUnderCalls: ""       # patients whose predicted tier was lower than the true tier
+---
+<section class="context" aria-labelledby="context-h">
+<h2 id="context-h">about this project</h2>
+
+{# what is this artifact? What is the context in which you created it? #}
+<p>
+    SleepSense was my machine learning capstone at the University of Maryland, built with
+    Noah Cauchi and Jonathan Moses and advised by Dr. Min Wu. Sleep apnea is diagnosed with
+    an overnight sleep study in a clinic, which is expensive and hard to get, and most adults
+    who have it have never been diagnosed. A lot of people already wear a watch to bed that
+    measures their pulse with a light sensor (PPG). We wanted to know if that signal is good
+    enough to tell someone they should go get a sleep study. We built a pipeline that takes
+    wrist PPG from the DREAMT dataset, removes stretches ruined by movement, cuts the night
+    into 10-second windows, and has six models (three classical, three deep learning) decide
+    whether each window is part of an apnea event. It then turns those windows into an
+    estimate of the apnea-hypopnea index (AHI), the number clinicians use to grade severity,
+    and shows it in a web app. We presented it at the Spring 2026 Design Expo.
+</p>
+
+{# analyze what this artifact reveals about what you know or know how to do. #}
+<p>
+    {# TODO(Ben): swap in what your first ideas actually were. #}
+    We started with a vague goal of helping people with sleep problems, which isn't something
+    you can build or test. Most of the early work was narrowing it down to a question with a
+    number attached: for one person and one night, how close does our AHI estimate get to the
+    one a sleep technician scored? That question decided most of what came after. We split
+    training and test data by patient instead of by window, because windows from the same night
+    look almost the same and a random split would let a model memorize people. We cared more
+    about missed cases than false alarms, because this is a screening tool and the next step
+    after a false alarm is a sleep study, not treatment. We picked our decision threshold
+    without ever looking at the test patients. Each of those choices is written down below
+    with what would make me change it.
+</p>
+
+<p>
+    The results are modest, and most of this page is about how far they can be trusted. A
+    model that flags apnea a little better than chance can still look good on a poster if you
+    report the right metric. This project is where I learned to compare a result against what
+    a trivial model would score, to look for leakage before celebrating, and to keep "the model
+    picks up apnea-like signal" separate from "this would help a patient," which is a much
+    harder claim we never tested. Those are the habits I want to bring to ML and safety research.
+</p>
+</section>
+
+<nav class="toc" aria-label="On this page">
+<a href="#pipe-h">pipeline</a> · <a href="#adr-h">decisions</a> · {% if resultsConfirmed %}<a href="#results-h">results</a> · {% endif %}<a href="#trust-h">how much to trust it</a> · <a href="#lim-h">limitations</a> · <a href="#next-h">next</a>
+</nav>
+
+<section class="section" aria-labelledby="q-h">
+<h2 id="q-h">the question</h2>
+<p>An apnea is a stretch of at least 10 seconds where breathing stops or drops sharply. The body responds: oxygen falls, the nervous system tightens blood vessels, and the heart rate shifts. A wrist PPG sensor can't see breathing, but it can see some of that response in the pulse wave. So the question is whether those changes are strong and consistent enough to find apnea events from the wrist alone, and whether counting them gets close to a clinical AHI.</p>
+</section>
+
+<section class="section" aria-labelledby="pipe-h">
+<h2 id="pipe-h">pipeline</h2>
+
+<figure class="diagram">
+<svg viewBox="0 0 760 400" role="img" aria-labelledby="pipe-title pipe-desc" xmlns="http://www.w3.org/2000/svg">
+  <title id="pipe-title">SleepSense pipeline</title>
+  <desc id="pipe-desc">Wrist PPG at 64 Hz goes through artifact rejection and is cut into 10-second windows. Classical models get extracted features after dimensionality reduction. Deep learning models get the raw window. Both produce an apnea probability per window, which is thresholded, counted into an AHI estimate and a severity tier, and shown in the web app.</desc>
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+
+  <rect class="box" x="10" y="20" width="200" height="48" rx="6"/>
+  <text class="t" x="110" y="40">Wrist PPG, one night</text>
+  <text class="s" x="110" y="57">DREAMT, Empatica E4, 64 Hz</text>
+
+  <rect class="box" x="280" y="20" width="200" height="48" rx="6"/>
+  <text class="t" x="380" y="40">Artifact rejection</text>
+  <text class="s" x="380" y="57">accelerometer + Hjorth parameters</text>
+
+  <rect class="box" x="550" y="20" width="200" height="48" rx="6"/>
+  <text class="t" x="650" y="40">10-second windows</text>
+  <text class="s" x="650" y="57">640 samples, wake removed</text>
+
+  <rect class="grp" x="10" y="110" width="350" height="150" rx="8"/>
+  <text class="grp-label" x="185" y="129">classical path</text>
+  <rect class="box" x="30" y="140" width="150" height="48" rx="6"/>
+  <text class="t" x="105" y="160">Features</text>
+  <text class="s" x="105" y="177">HRV (NeuroKit2) + DAP</text>
+  <rect class="box" x="200" y="140" width="140" height="48" rx="6"/>
+  <text class="t" x="270" y="160">Reduce dims</text>
+  <text class="s" x="270" y="177">PCA</text>
+  <rect class="box" x="30" y="204" width="310" height="40" rx="6"/>
+  <text class="t" x="185" y="229">KNN · SVM · Random Forest</text>
+
+  <rect class="grp" x="400" y="110" width="350" height="150" rx="8"/>
+  <text class="grp-label" x="575" y="129">deep learning path</text>
+  <rect class="box" x="420" y="140" width="310" height="48" rx="6"/>
+  <text class="t" x="575" y="160">Raw window</text>
+  <text class="s" x="575" y="177">no hand-made features</text>
+  <rect class="box" x="420" y="204" width="310" height="40" rx="6"/>
+  <text class="t" x="575" y="229">CNN · RNN · Bi-LSTM</text>
+
+  <rect class="box strong" x="230" y="290" width="300" height="44" rx="6"/>
+  <text class="t" x="380" y="309">P(apnea) per window → threshold</text>
+  <text class="s" x="380" y="325">threshold chosen on training patients only</text>
+
+  <rect class="box" x="130" y="350" width="240" height="44" rx="6"/>
+  <text class="t" x="250" y="369">AHI estimate + severity tier</text>
+  <text class="s" x="250" y="385">none · mild · moderate · severe</text>
+
+  <rect class="box" x="400" y="350" width="240" height="44" rx="6"/>
+  <text class="t" x="520" y="377">Web app</text>
+
+  <g class="arrows">
+    <path d="M210,44 H278"/>
+    <path d="M480,44 H548"/>
+    <path d="M650,68 V138"/>
+    <path d="M650,90 H105 V138"/>
+    <path d="M180,164 H198"/>
+    <path d="M185,260 V280 H300 V288"/>
+    <path d="M575,260 V280 H460 V288"/>
+    <path d="M300,334 V348"/>
+    <path d="M370,372 H398"/>
+  </g>
+</svg>
+<figcaption>
+<p>In words:</p>
+<ol>
+<li>Each night is wrist PPG (blood volume pulse) from an Empatica E4, recorded alongside a clinical sleep study that a technician scored for apnea events.</li>
+<li>We drop samples where the accelerometer shows real movement, and flag stretches whose shape doesn't look like a pulse (Hjorth parameters).</li>
+<li>The night is cut into 10-second windows. Each window is labeled apnea or not from the technician's events. Windows scored as wake are removed, since AHI only counts sleep.</li>
+<li>Classical models see summary features: heart rate variability, plus a detector for drops in pulse amplitude (DAP) that we reimplemented from the literature. Deep models see the raw window.</li>
+<li>Every model outputs a probability per window. A threshold turns that into yes or no, the yes windows are turned into events per hour of sleep, and the app shows that as an AHI and a severity tier.</li>
+</ol>
+</figcaption>
+</figure>
+</section>
+
+<section class="section" aria-labelledby="adr-h">
+<h2 id="adr-h">decisions, and what would change them</h2>
+
+<details class="record">
+<summary><span class="entry-title">1. Split by patient, never by window</span> <span class="entry-meta">evaluation</span></summary>
+<dl>
+<dt>Context</dt><dd>Neighboring 10-second windows from the same night look almost identical. Each person's pulse also has its own shape.</dd>
+<dt>Decision</dt><dd>Train and test patients don't overlap. Cross-validation folds are also grouped by patient.</dd>
+<dt>Instead of</dt><dd>A random split of windows. It's the default in most tutorials and it would have given us much better numbers, because the model would be tested on people it had already seen.</dd>
+<dt>Cost</dt><dd>Fewer, noisier test units. With only 100 people in DREAMT, a single unusual patient moves the results.</dd>
+<dt>Revisit if</dt><dd>Never for the headline number. The question is how it does on a new person.</dd>
+</dl>
+</details>
+
+<details class="record">
+<summary><span class="entry-title">2. Weigh missed cases over false alarms</span> <span class="entry-meta">metrics</span></summary>
+<dl>
+<dt>Context</dt><dd>Most windows are not apnea. A model that always says "no" gets high accuracy and is useless.</dd>
+<dt>Decision</dt><dd>Report precision, recall, F1, and the Matthews correlation coefficient (MCC) for the apnea class, and lean toward recall. For a screening tool, a false alarm costs a sleep study. A miss costs years of untreated apnea.</dd>
+<dt>Instead of</dt><dd>Accuracy, or F1 alone. F1 ignores true negatives, so it can hide a model that flags almost everything.</dd>
+<dt>Cost</dt><dd>A recall-leaning model tells more healthy people to get tested. That's a real cost in a tool people would use at home.</dd>
+<dt>Revisit if</dt><dd>The tool were used to rule apnea out instead of in. Then false negatives matter even more, and we'd need to report specificity and calibration too.</dd>
+</dl>
+</details>
+
+<details class="record">
+<summary><span class="entry-title">3. Pick the threshold on out-of-fold predictions</span> <span class="entry-meta">leakage</span></summary>
+<dl>
+<dt>Context</dt><dd>The default 0.5 threshold is arbitrary, especially after rebalancing the training data. Tuning it on the test set would make the test number meaningless.</dd>
+<dt>Decision</dt><dd>Run patient-grouped cross-validation on the training patients, collect each window's prediction from the fold where it was held out, choose the threshold that maximizes MCC on those, then retrain on all training patients and apply that threshold once to the test patients.</dd>
+<dt>Instead of</dt><dd>Training-set predictions (overconfident, so the threshold comes out wrong) or the test set (leakage).</dd>
+<dt>Cost</dt><dd>More training runs, and the threshold is tuned for MCC, not for any specific clinical trade-off.</dd>
+<dt>Revisit if</dt><dd>A clinician gave us a target, like "catch 90% of moderate cases." Then we'd set the threshold for that instead.</dd>
+</dl>
+</details>
+
+<details class="record">
+<summary><span class="entry-title">4. Remove movement with a fixed accelerometer cutoff</span> <span class="entry-meta">preprocessing</span></summary>
+<dl>
+<dt>Context</dt><dd>Movement wrecks a PPG signal, and people move during apnea arousals. Cut too much and we delete the events we're trying to find.</dd>
+<dt>Decision</dt><dd>Drop samples where the accelerometer magnitude is above 75 units (about 1.17 g, roughly 5 standard deviations above the mean). That removed 0.45% of samples.</dd>
+<dt>Instead of</dt><dd>A tighter cutoff. It looked cleaner but would have removed data right next to apnea events.</dd>
+<dt>Cost</dt><dd>Smaller movements stay in. We rely on the Hjorth check to catch those.</dd>
+<dt>Revisit if</dt><dd>We checked what share of removed samples fall inside or next to labeled events. We didn't, and that's the right way to set this number.</dd>
+</dl>
+</details>
+
+<details class="record">
+<summary><span class="entry-title">5. Set artifact thresholds per recording</span> <span class="entry-meta">preprocessing</span></summary>
+<dl>
+<dt>Context</dt><dd>Hjorth parameters (activity, mobility, complexity) describe a signal's shape, and their normal range depends on the person and the sensor fit. There are no labeled artifacts in DREAMT to set them from.</dd>
+<dt>Decision</dt><dd>For each recording, compute them over overlapping windows and flag anything above that recording's 95th percentile.</dd>
+<dt>Instead of</dt><dd>One fixed threshold copied from a paper that used a different sensor.</dd>
+<dt>Cost</dt><dd>It always flags about 5% of every recording, clean or messy. A very clean night loses good data. A very noisy night keeps bad data.</dd>
+<dt>Revisit if</dt><dd>We hand-labeled artifacts on a few nights. Then the threshold could be fit and checked instead of assumed.</dd>
+</dl>
+</details>
+
+<details class="record">
+<summary><span class="entry-title">6. Reimplement a published DAP detector, with one change</span> <span class="entry-meta">features</span></summary>
+<dl>
+<dt>Context</dt><dd>When breathing stops, the pulse wave often gets smaller for a while. Published work detects these decreased amplitude periods (DAPs) with an envelope and an adaptive threshold.</dd>
+<dt>Decision</dt><dd>Follow the paper closely: an RMS envelope over two cardiac cycles, a threshold at 60% of the mean of the last 10 seconds of clean envelope, frozen during DAPs, artifacts, and abrupt changes (α = 5). We left out the minimum-duration rule.</dd>
+<dt>Instead of</dt><dd>Letting the classical models find amplitude drops on their own from generic features.</dd>
+<dt>Cost</dt><dd>Without a minimum duration, short dips count as DAPs. That makes the feature noisier than the paper's version, and our results aren't a fair test of their method.</dd>
+<dt>Revisit if</dt><dd>First thing I'd fix. It's a few lines.</dd>
+</dl>
+</details>
+</section>
+
+{% if resultsConfirmed %}
+<section class="section" id="results" aria-labelledby="results-h">
+<h2 id="results-h">results ({{ testPatients }} held-out patients, {{ testWindows }} windows)</h2>
+<p>About {{ (testApneaShare * 100) | round }}% of test windows are apnea. For reference, a model that calls every window apnea gets precision {{ testApneaShare }}, recall 1, and MCC 0. A model that guesses at random gets MCC around 0.</p>
+<table>
+<caption class="visually-hidden">Apnea-class metrics for each model on the held-out test patients</caption>
+<thead><tr><th scope="col">Model</th><th scope="col">Precision</th><th scope="col">Recall</th><th scope="col">F1</th><th scope="col">MCC</th></tr></thead>
+<tbody>
+{%- for m in models %}
+<tr><th scope="row">{{ m.name }}</th><td>{{ m.precision }}</td><td>{{ m.recall }}</td><td>{{ m.f1 }}</td><td>{{ m.mcc }}</td></tr>
+{%- endfor %}
+</tbody>
+</table>
+{# TODO(Ben): 2–3 sentences, in your words: which model is best and by how much, and whether any model is meaningfully above the "flag everything" line. #}
+{% if ahiConfirmed %}
+<p>For the patients themselves, using {{ ahiModel }}: the AHI estimate was off by {{ ahiMae }} events per hour on average, the severity tier matched for {{ ahiTierMatch }} patients, and {{ ahiUnderCalls }} were put in a lower tier than their true one.</p>
+{% endif %}
+</section>
+{% endif %}
+
+<section class="section" id="trust" aria-labelledby="trust-h">
+<h2 id="trust-h">how much to trust these results</h2>
+<table class="checks">
+<thead><tr><th scope="col">Could it be that…</th><th scope="col">Status</th><th scope="col">Why</th></tr></thead>
+<tbody>
+<tr><td>the model memorized patients?</td><td class="ok">ruled out</td><td>Train and test patients don't overlap, and cross-validation folds are grouped by patient.</td></tr>
+<tr><td>the threshold was tuned on the answers?</td><td class="ok">ruled out</td><td>It was chosen on out-of-fold predictions from training patients and applied to the test set once.</td></tr>
+<tr><td>the model is just exploiting class imbalance?</td><td class="part">partly</td><td>We report MCC, which a model that always says "no" (or always says "yes") can't game. But the poster showed F1, precision, and recall, and some models' precision was close to the share of windows that are apnea. That's what you'd get by flagging windows at random. The table above should be read against that line, not against zero.</td></tr>
+<tr><td>the numbers on the poster don't add up?</td><td class="part">partly</td><td>Going back through the poster chart for this page, some bars can't all be right: an F1 can't be higher than both its precision and its recall. The chart's labels were likely swapped in one revision. The table above is rebuilt from the notebook, not read off the poster.</td></tr>
+<tr><td>counting windows isn't counting events?</td><td class="no">not ruled out</td><td>AHI counts events per hour. One 30-second apnea covers three windows. If positive windows are counted one by one, AHI comes out too high for long events. Merging back-to-back positive windows into one event fixes most of this, and we should report both.</td></tr>
+<tr><td>the labels are off at the edges?</td><td class="no">not ruled out</td><td>{# TODO(Ben): confirm the labeling rule (any overlap? majority?). #}A window counts as apnea if it overlaps a technician-scored event, but the body's response (and the PPG change) lags the event by several seconds. Some "wrong" predictions near event boundaries are probably the model seeing the lag.</td></tr>
+<tr><td>a preprocessing bug weakened the classical models?</td><td class="part">partly</td><td>We found that our bandpass filter removed the 0.04–0.4 Hz band that the low- and high-frequency HRV features are computed from. {# TODO(Ben): say whether the final run used the fixed filter. #}</td></tr>
+<tr><td>the test set is too small to rank models?</td><td class="no">not ruled out</td><td>We didn't compute confidence intervals or resample by patient. Small gaps between models, especially among the classical ones, should be treated as ties.</td></tr>
+<tr><td>it works the same on a regular smartwatch?</td><td class="no">not ruled out</td><td>DREAMT uses a research wristband that exposes raw 64 Hz PPG. Consumer watches sample less often, filter on the device, and often don't give apps the raw signal at all.</td></tr>
+<tr><td>it works the same on the people who'd use it?</td><td class="no">not ruled out</td><td>DREAMT was recorded at the Duke Sleep Disorders Center from people already sent for a sleep study (mean age about 56, most with a BMI of 30 or more). In the general population apnea is rarer, so the same model would raise more false alarms per real case.</td></tr>
+</tbody>
+</table>
+</section>
+
+<section class="section" aria-labelledby="lim-h">
+<h2 id="lim-h">limitations</h2>
+<ul>
+<li><span class="entry-title">One night per person.</span> A single night varies a lot. The app is designed around several nights and a trend, but we only had one night per patient to test on.</li>
+<li><span class="entry-title">Screening, not diagnosis.</span> Even a perfect window classifier answers "does this look like apnea," not "does using this help anyone." That would take a study with outcomes, which we didn't do.</li>
+<li><span class="entry-title">Apneas and hypopneas together.</span> We treated every scored event as one class. Hypopneas are subtler and probably account for many of the misses.</li>
+</ul>
+</section>
+
+<section class="section" aria-labelledby="next-h">
+<h2 id="next-h">what I'd do next</h2>
+<ol>
+<li>Merge consecutive positive windows into events before computing AHI, and report AHI error with and without it.</li>
+<li>Add patient-level bootstrap intervals to every metric, so ties look like ties.</li>
+<li>Use neighboring windows as context. Adjacent windows are highly correlated, and the model currently sees each one alone.</li>
+<li>Try a Transformer for longer-range patterns across the night, and compare it to the Random Forest, not just to the other deep models.</li>
+<li>Treat apnea as anomaly detection on each person's own normal sleep, which handles the class imbalance directly.</li>
+<li>Add the DAP minimum-duration rule and hand-label artifacts on a few nights to check the 95th-percentile cutoff.</li>
+</ol>
+</section>
+
+<section class="section" aria-labelledby="links-h">
+<h2 id="links-h">more</h2>
+<p><a href="https://expo.umd.edu/sites/expo.umd.edu/files/design-expo/team-posters/Expo%20Poster%20-%20ECE12%20-%20410-300-2049.pdf">Expo poster (PDF)</a> · <a href="https://expo.umd.edu/projects/spring-2026/sleepsense">Design Expo page</a>{% if repo %} · <a href="{{ repo }}">Code on GitHub</a>{% endif %}</p>
+<p class="entry-meta">Data: K. Wang, J. Yang, A. Shetty, and J. Dunn, "DREAMT: Dataset for Real-time sleep stage EstimAtion using Multisensor wearable Technology," PhysioNet.</p>
+</section>

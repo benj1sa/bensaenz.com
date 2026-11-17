@@ -6,6 +6,9 @@ section: work
   <h1 class="page-title">{{ title }}</h1>
   <p class="entry-meta">{{ summary }}</p>
   <p class="entry-meta">{{ years }}{% if category %} · {{ category }}{% endif %}</p>
+  {%- if paper or repo %}
+  <p class="project-links">{% if paper %}<a href="{{ paper }}">Paper (PDF)</a>{% endif %}{% if paper and repo %} · {% endif %}{% if repo %}<a href="{{ repo }}">Code</a>{% endif %}</p>
+  {%- endif %}
   {{ content | safe }}
   {%- if website %}
   <p><a href="{{ website }}">Visit website</a></p>
