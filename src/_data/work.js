@@ -36,7 +36,7 @@ export default {
       entries: [
         { title: "Breaking LLaVA with small image perturbations", years: "2026", link: "/work/llava-visual-jailbreaks/", tags: ["research"] },
         { title: "SleepSense", years: "2026", link: "/work/sleepsense/", tags: ["research", "software"] },
-        { title: "CSS Atlas", years: "2025-", link: "/work/css-atlas/", tags: ["software"] },
+        { title: "Atlas", years: "2025-", link: "/work/css-atlas/", tags: ["software"] },
         { title: "SAIL", years: "2025", tags: ["software"] },
         { title: "UMD Loop Mars Rover", years: "2024", link: "/work/umd-loop-mars-rover/", tags: ["robotics"] },
         { title: "Aether Gravitational Lensing", years: "2023-2025", link: "/work/aether-gravitational-lensing/", tags: ["research"] },
