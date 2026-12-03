@@ -7,5 +7,8 @@ _site/
 *.mov
 *.MOV
 *.mp4
+# …except the compressed intro video the site actually serves
+!src/assets/video/*.mp4
 # full-size originals (with location data) stay on your computer only
 _originals/
+.opencode/

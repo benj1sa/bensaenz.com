@@ -3,7 +3,13 @@ layout: base.njk
 ---
 <h1 class="visually-hidden">About {{ site.name }}</h1>
 <div class="about-body">
+  {%- if site.introVideo %}
+  <button class="photo-button" data-open-video aria-haspopup="dialog" aria-label="Watch a short video about me">
+    {% homePhoto site.photoAlt %}
+  </button>
+  {%- else %}
   {% homePhoto site.photoAlt %}
+  {%- endif %}
   <div class="about-bio">
     <p>
       Hey, I'm Ben!
@@ -26,9 +32,24 @@ layout: base.njk
       Raspberry Pi and an old PC into a home lab.
     </p>
     <p>I write <a href="{{ site.substack }}">here</a>.</p>
-    {# <p><a href="/about/more/">More about me</a>.</p> #}
+    {%- if site.introVideo %}
+    <p><button class="link-button" data-open-video aria-haspopup="dialog">More about me</button></p>
+    {%- endif %}
     {%- if assets.signature %}
     <div class="signature" role="img" aria-label="{{ site.name }}'s signature" style="--sig-ratio: {{ assets.signatureRatio }}"></div>
     {%- endif %}
   </div>
 </div>
+
+{%- if site.introVideo %}
+{%- set ytId = site.introVideo | youtubeId %}
+<dialog class="video-dialog" aria-label="More about me (video)">
+  <button class="video-close" aria-label="Close video">&times;</button>
+  {%- if ytId %}
+  <iframe data-src="https://www.youtube-nocookie.com/embed/{{ ytId }}?autoplay=1&rel=0&modestbranding=1&playsinline=1"
+    title="More about me" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>
+  {%- else %}
+  <video controls playsinline preload="none"{% if site.introPoster %} poster="{{ site.introPoster }}"{% endif %} src="{{ site.introVideo }}"></video>
+  {%- endif %}
+</dialog>
+{%- endif %}

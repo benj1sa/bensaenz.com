@@ -73,9 +73,28 @@ if (contactBtn && contactRow) {
   });
 }
 
-// --- home photo: tap to see it in color on phones (hover does it on desktop) ---
-const homePhoto = document.querySelector('.about-photo');
-if (homePhoto) homePhoto.addEventListener('click', () => homePhoto.classList.toggle('is-color'));
+// --- intro video popup: opened by the home photo and "More about me" ---
+// Escape closing it and focus returning to the button come free with <dialog>.
+const videoDialog = document.querySelector('.video-dialog');
+if (videoDialog) {
+  const video = videoDialog.querySelector('video');
+  const frame = videoDialog.querySelector('iframe');   // YouTube, loaded only when opened
+
+  for (const opener of document.querySelectorAll('[data-open-video]')) {
+    opener.addEventListener('click', () => {
+      videoDialog.showModal();
+      if (video) video.play().catch(() => {});   // autoplay blocked: the controls are still there
+      if (frame) frame.src = frame.dataset.src;
+    });
+  }
+  videoDialog.querySelector('.video-close').addEventListener('click', () => videoDialog.close());
+  // clicking the dark area around the video closes it
+  videoDialog.addEventListener('click', (e) => { if (e.target === videoDialog) videoDialog.close(); });
+  videoDialog.addEventListener('close', () => {
+    if (video) video.pause();
+    if (frame) frame.removeAttribute('src');   // stops YouTube playing in the background
+  });
+}
 
 // --- category filters (reading, work) ---
 // Buttons in .filters show only items whose data-tags include that category.

@@ -126,13 +126,32 @@ main a:hover { text-decoration-color: currentColor; }
 
 /* about */
 .about-body { display: flex; gap: 3rem; align-items: flex-start; }
-.about-body > picture { flex: 0 0 auto; width: min(18rem, 100%); }
+.about-body > picture, .about-body > .photo-button { flex: 0 0 auto; width: min(18rem, 100%); }
 .about-photo {
   width: 100%; height: auto; aspect-ratio: 3 / 4;
   object-fit: cover; display: block; background: var(--rule);
   filter: grayscale(1); transition: filter .4s;   /* black and white until hovered, like hers */
 }
-.about-photo:hover, .about-photo.is-color { filter: none; }
+.about-photo:hover, .photo-button:hover .about-photo, .photo-button:focus-visible .about-photo { filter: none; }
+.photo-button { display: block; padding: 0; border: 0; background: none; cursor: pointer; }
+.photo-button picture { display: block; }
+.link-button {
+  padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer;
+  text-decoration: underline; text-decoration-color: var(--underline); text-underline-offset: .2em; transition: text-decoration-color .15s;
+}
+.link-button:hover { text-decoration-color: currentColor; }
+
+/* video popup */
+.video-dialog { padding: 0; border: 0; background: none; overflow: visible; width: min(56rem, 92vw); }
+.video-dialog::backdrop { background: rgba(0, 0, 0, .8); }
+.video-dialog video, .video-dialog iframe {
+  display: block; width: 100%; max-height: 85dvh; border: 0; border-radius: 6px; background: #000;
+}
+.video-dialog iframe { aspect-ratio: 16 / 9; height: auto; }
+.video-close {
+  position: absolute; right: 0; bottom: 100%; padding: .25rem .5rem;
+  border: 0; background: none; color: #fff; font: inherit; font-size: 1.75rem; line-height: 1; cursor: pointer;
+}
 
 /* photo grid on More about me: drop photos in src/photos/<folder>/ */
 .gallery { columns: 3; column-gap: .75rem; margin-top: 2.5em; }
@@ -228,7 +247,7 @@ main a.book { text-decoration: none; }
 
   main { margin-left: 0; }
   .about-body { flex-direction: column; gap: 2rem; }
-  .about-body > picture { width: min(22rem, 100%); }
+  .about-body > picture, .about-body > .photo-button { width: min(22rem, 100%); }
   .about-bio { max-width: none; }
 }
 @media (max-width: 900px) { .gallery { columns: 2; } }

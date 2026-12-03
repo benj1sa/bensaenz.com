@@ -7,6 +7,12 @@ export default {
   // Describes your home photo (src/photos/home.jpg) for people using screen readers.
   photoAlt: "Ben smiling, sitting on a stone ledge in a park",
 
+  // Video that pops up when someone clicks your photo or "More about me".
+  // Either a file in src/assets/video/ (e.g. "/video/intro.mp4") or a YouTube link.
+  // Leave it empty ("") to turn the popup off.
+  introVideo: "https://youtu.be/XEsdr3ujDu0",
+  introPoster: "",   // still shown before it plays (file videos only)
+
   // Main sections. Uncomment making/art when they're ready.
   sections: [
     { label: "about", href: "/" },

@@ -79,6 +79,10 @@ export default function (eleventyConfig) {
     return `<div class="gallery">${items.join("")}</div>`;
   });
 
+  // "https://youtu.be/abc123def45" (or any YouTube link) → "abc123def45"; anything else → ""
+  eleventyConfig.addFilter("youtubeId", (url) =>
+    String(url).match(/(?:youtu\.be\/|[?&]v=|\/embed\/|\/shorts\/)([\w-]{11})/)?.[1] ?? "");
+
   // used by reading.njk to tally the filter counts
   eleventyConfig.addFilter("setAttr", (obj, key, value) => ({ ...obj, [key]: value }));
 
